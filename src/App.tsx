@@ -6,7 +6,6 @@ import Dashboard from './pages/Dashboard'
 import NovoChamado from './pages/NovoChamado'
 import Historico from './pages/Historico'
 import Relatorios from './pages/Relatorios'
-import Configuracoes from './pages/Configuracoes'
 
 export default function App() {
   const [pagina, setPagina] = useState<Pagina>('dashboard')
@@ -21,7 +20,6 @@ export default function App() {
           {pagina === 'novo-chamado' && <NovoChamado />}
           {pagina === 'solicitacoes' && <Historico />}
           {pagina === 'relatorios' && <Relatorios />}
-          {pagina === 'configuracoes' && <Configuracoes />}
         </main>
       </div>
     </div>

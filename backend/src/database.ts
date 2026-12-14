@@ -1,5 +1,4 @@
-import Database from 'better-sqlite3';
-import { mkdirSync } from 'fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -7,34 +6,26 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const DB_DIR = join(__dirname, '..', 'data');
-const DB_PATH = join(DB_DIR, 'it-assist.db');
+const DB_PATH = join(DB_DIR, 'it-assist.json');
 
 mkdirSync(DB_DIR, { recursive: true });
 
-const db = new Database(DB_PATH);
+function loadDB(): ChamadoRow[] {
+  if (!existsSync(DB_PATH)) {
+    writeFileSync(DB_PATH, '[]');
+    return [];
+  }
+  try {
+    const data = readFileSync(DB_PATH, 'utf-8');
+    return JSON.parse(data);
+  } catch {
+    return [];
+  }
+}
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS chamados (
-    id TEXT PRIMARY KEY,
-    descricao TEXT NOT NULL,
-    tipo_solicitacao TEXT NOT NULL,
-    equipamento_recurso TEXT NOT NULL,
-    descricao_problema TEXT NOT NULL,
-    informacoes_adicionais TEXT NOT NULL,
-    orientacao_colaborador TEXT NOT NULL,
-    prioridade TEXT NOT NULL,
-    justificativa_prioridade TEXT NOT NULL,
-    encaminhamento TEXT NOT NULL,
-    dados_faltantes INTEGER NOT NULL,
-    status TEXT NOT NULL DEFAULT 'Aberto',
-    categoria TEXT NOT NULL,
-    equipamento TEXT NOT NULL,
-    prioridade_display TEXT NOT NULL,
-    data TEXT NOT NULL,
-    analise_origem TEXT NOT NULL,
-    criado_em TEXT NOT NULL DEFAULT (datetime('now'))
-  )
-`);
+function saveDB(data: ChamadoRow[]): void {
+  writeFileSync(DB_PATH, JSON.stringify(data, null, 2));
+}
 
 export interface ChamadoRow {
   id: string;
@@ -81,51 +72,31 @@ function rowToChamado(row: ChamadoRow) {
 }
 
 export function createChamado(chamado: Omit<ChamadoRow, 'id' | 'criado_em'> & { id: string }): void {
-  const stmt = db.prepare(`
-    INSERT INTO chamados (
-      id, descricao, tipo_solicitacao, equipamento_recurso, descricao_problema,
-      informacoes_adicionais, orientacao_colaborador, prioridade, justificativa_prioridade,
-      encaminhamento, dados_faltantes, status, categoria, equipamento,
-      prioridade_display, data, analise_origem
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  
-  stmt.run(
-    chamado.id,
-    chamado.descricao,
-    chamado.tipo_solicitacao,
-    chamado.equipamento_recurso,
-    chamado.descricao_problema,
-    chamado.informacoes_adicionais,
-    chamado.orientacao_colaborador,
-    chamado.prioridade,
-    chamado.justificativa_prioridade,
-    chamado.encaminhamento,
-    chamado.dados_faltantes,
-    chamado.status,
-    chamado.categoria,
-    chamado.equipamento,
-    chamado.prioridade_display,
-    chamado.data,
-    chamado.analise_origem
-  );
+  const db = loadDB();
+  db.push(chamado);
+  saveDB(db);
 }
 
 export function getAllChamados(): ReturnType<typeof rowToChamado>[] {
-  const stmt = db.prepare('SELECT * FROM chamados ORDER BY criado_em DESC');
-  const rows = stmt.all() as ChamadoRow[];
-  return rows.map(rowToChamado);
+  const db = loadDB();
+  return db
+    .sort((a, b) => new Date(b.criado_em).getTime() - new Date(a.criado_em).getTime())
+    .map(rowToChamado);
 }
 
 export function getChamadoById(id: string): ReturnType<typeof rowToChamado> | null {
-  const stmt = db.prepare('SELECT * FROM chamados WHERE id = ?');
-  const row = stmt.get(id) as ChamadoRow | undefined;
+  const db = loadDB();
+  const row = db.find((r) => r.id === id);
   return row ? rowToChamado(row) : null;
 }
 
 export function updateChamadoStatus(id: string, status: string): void {
-  const stmt = db.prepare('UPDATE chamados SET status = ? WHERE id = ?');
-  stmt.run(status, id);
+  const db = loadDB();
+  const idx = db.findIndex((r) => r.id === id);
+  if (idx !== -1) {
+    db[idx].status = status;
+    saveDB(db);
+  }
 }
 
 export function getChamadosStats(): {
@@ -136,51 +107,54 @@ export function getChamadosStats(): {
   porCategoria: { rotulo: string; valor: number }[];
   porPrioridade: { rotulo: string; valor: number }[];
 } {
-  const total = db.prepare('SELECT COUNT(*) as count FROM chamados').get() as { count: number };
-  const abertos = db.prepare("SELECT COUNT(*) as count FROM chamados WHERE status = 'Aberto'").get() as { count: number };
-  const emAndamento = db.prepare("SELECT COUNT(*) as count FROM chamados WHERE status = 'Em andamento'").get() as { count: number };
-  const resolvidos = db.prepare("SELECT COUNT(*) as count FROM chamados WHERE status = 'Resolvido'").get() as { count: number };
+  const db = loadDB();
+  const total = db.length;
+  const abertos = db.filter((r) => r.status === 'Aberto').length;
+  const emAndamento = db.filter((r) => r.status === 'Em andamento').length;
+  const resolvidos = db.filter((r) => r.status === 'Resolvido').length;
 
-  const categoriasStmt = db.prepare(`
-    SELECT categoria as rotulo, COUNT(*) as valor 
-    FROM chamados 
-    GROUP BY categoria 
-    ORDER BY valor DESC
-  `);
-  const porCategoria = categoriasStmt.all() as { rotulo: string; valor: number }[];
+  const categoriaMap = new Map<string, number>();
+  db.forEach((r) => {
+    categoriaMap.set(r.categoria, (categoriaMap.get(r.categoria) || 0) + 1);
+  });
+  const porCategoria = Array.from(categoriaMap.entries())
+    .map(([rotulo, valor]) => ({ rotulo, valor }))
+    .sort((a, b) => b.valor - a.valor);
 
-  const prioridadesStmt = db.prepare(`
-    SELECT prioridade_display as rotulo, COUNT(*) as valor 
-    FROM chamados 
-    GROUP BY prioridade_display 
-    ORDER BY 
-      CASE prioridade_display 
-        WHEN 'Alta' THEN 1 
-        WHEN 'Média' THEN 2 
-        WHEN 'Baixa' THEN 3 
-        ELSE 4 
-      END
-  `);
-  const porPrioridade = prioridadesStmt.all() as { rotulo: string; valor: number }[];
+  const prioridadeMap = new Map<string, number>();
+  db.forEach((r) => {
+    prioridadeMap.set(r.prioridade_display, (prioridadeMap.get(r.prioridade_display) || 0) + 1);
+  });
+  const prioridadeOrder = { 'Alta': 1, 'Média': 2, 'Baixa': 3 };
+  const porPrioridade = Array.from(prioridadeMap.entries())
+    .map(([rotulo, valor]) => ({ rotulo, valor }))
+    .sort((a, b) => (prioridadeOrder[a.rotulo as keyof typeof prioridadeOrder] || 4) - (prioridadeOrder[b.rotulo as keyof typeof prioridadeOrder] || 4));
 
   return {
-    total: total.count,
-    abertos: abertos.count,
-    emAndamento: emAndamento.count,
-    resolvidos: resolvidos.count,
+    total,
+    abertos,
+    emAndamento,
+    resolvidos,
     porCategoria,
     porPrioridade,
   };
 }
 
 export function getEvolucaoAtendimentos(): { mes: string; total: number }[] {
-  const stmt = db.prepare(`
-    SELECT strftime('%b', criado_em) as mes, COUNT(*) as total
-    FROM chamados
-    GROUP BY strftime('%Y-%m', criado_em)
-    ORDER BY strftime('%Y-%m', criado_em)
-  `);
-  return stmt.all() as { mes: string; total: number }[];
+  const db = loadDB();
+  const mesMap = new Map<string, number>();
+  db.forEach((r) => {
+    const date = new Date(r.criado_em);
+    const mes = date.toLocaleString('pt-BR', { month: 'short' });
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+    mesMap.set(key, (mesMap.get(key) || 0) + 1);
+  });
+  return Array.from(mesMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, total]) => {
+      const [year, month] = key.split('-');
+      const date = new Date(Number(year), Number(month) - 1);
+      const mes = date.toLocaleString('pt-BR', { month: 'short' });
+      return { mes, total };
+    });
 }
-
-export default db;

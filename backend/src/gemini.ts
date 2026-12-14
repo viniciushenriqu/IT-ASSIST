@@ -93,45 +93,112 @@ function analiseFallback(descricao: string): AnaliseSolicitacao {
 
   let prioridade: AnaliseSolicitacao['prioridade'] = 'baixa';
   const textoLower = descricao.toLowerCase();
-  if (textoLower.includes('critic') || textoLower.includes('parou') || textoLower.includes('nao funciona') || textoLower.includes('todos') || textoLower.includes('geral') || textoLower.includes('urgent')) {
+  const impedeTrabalho = textoLower.includes('nao funciona') || textoLower.includes('não funciona') || 
+                         textoLower.includes('parou') || textoLower.includes('sem imagem') || 
+                         textoLower.includes('nao liga') || textoLower.includes('não liga') ||
+                         textoLower.includes('travou') || textoLower.includes('impede') ||
+                         textoLower.includes('nao consigo') || textoLower.includes('não consigo');
+  const multiploUsuarios = textoLower.includes('todos') || textoLower.includes('geral') || 
+                           textoLower.includes('varios') || textoLower.includes('vários') ||
+                           textoLower.includes('equipe') || textoLower.includes('setor');
+  const urgenciaAlta = textoLower.includes('critic') || textoLower.includes('urgent') || 
+                       textoLower.includes('producao') || textoLower.includes('produção');
+
+  if (urgenciaAlta || multiploUsuarios) {
     prioridade = 'critica';
-  } else if (textoLower.includes('urgent') || textoLower.includes('importante') || textoLower.includes('preciso') || textoLower.includes('trabalhando') || textoLower.includes('producao')) {
+  } else if (impedeTrabalho || textoLower.includes('importante') || textoLower.includes('preciso')) {
     prioridade = 'alta';
-  } else if (textoLower.includes('lento') || textoLower.includes('dificuldade') || textoLower.includes('problema') || textoLower.includes('erro')) {
+  } else if (textoLower.includes('lento') || textoLower.includes('dificuldade') || 
+             textoLower.includes('problema') || textoLower.includes('erro')) {
     prioridade = 'media';
   }
 
   const informacoesAdicionais: string[] = [];
-  if (!equipamentoRecurso) informacoesAdicionais.push('Qual equipamento ou recurso está envolvido?');
-  if (prioridade === 'critica' || prioridade === 'alta') {
-    informacoesAdicionais.push('Outros colaboradores estão afetados?');
-    informacoesAdicionais.push('Há mensagem de erro específica?');
+  const orientacaoColaborador: string[] = [];
+
+  // Hardware - Monitor sem imagem / equipamentos
+  if (tipoSolicitacao === 'Hardware') {
+    if (!equipamentoRecurso || equipamentoRecurso === 'Computador' || equipamentoRecurso === 'Monitor') {
+      informacoesAdicionais.push('Qual o número de patrimônio do equipamento?');
+      informacoesAdicionais.push('Qual cabo de vídeo está sendo utilizado (HDMI, VGA, DisplayPort)?');
+      informacoesAdicionais.push('O LED do monitor está aceso? Se sim, qual a cor?');
+    }
+    if (!equipamentoRecurso) informacoesAdicionais.push('Qual equipamento ou recurso está envolvido?');
+    
+    orientacaoColaborador.push('Verifique se o cabo de vídeo está bem conectado nas duas pontas.');
+    orientacaoColaborador.push('Teste com outro cabo de vídeo se disponível.');
+    orientacaoColaborador.push('Verifique se o monitor está ligado na tomada e o LED indica energia.');
+    orientacaoColaborador.push('Não abra o equipamento nem realize procedimentos elétricos.');
   }
-  if (tipoSolicitacao === 'Acesso a sistemas') {
-    informacoesAdicionais.push('Qual sistema específico?');
-    informacoesAdicionais.push('Apresenta mensagem de erro?');
+  // Software
+  else if (tipoSolicitacao === 'Software') {
+    if (!equipamentoRecurso) informacoesAdicionais.push('Qual software ou aplicativo apresenta o problema?');
+    informacoesAdicionais.push('Qual a mensagem de erro exata exibida?');
+    informacoesAdicionais.push('O problema ocorre em outros computadores?');
+    
+    orientacaoColaborador.push('Reinicie o aplicativo e teste novamente.');
+    orientacaoColaborador.push('Verifique se há atualizações pendentes do software.');
+    orientacaoColaborador.push('Não desinstale ou reinstale softwares corporativos sem orientação da TI.');
   }
-  if (tipoSolicitacao === 'Rede e Internet') {
+  // Rede e Internet
+  else if (tipoSolicitacao === 'Rede e Internet') {
     informacoesAdicionais.push('A conexão cai completamente ou fica apenas lenta?');
     informacoesAdicionais.push('Outros dispositivos na mesma rede têm o mesmo problema?');
-  }
-
-  const orientacaoColaborador: string[] = [
-    'Reinicie o equipamento e verifique as conexões físicas.',
-    'Verifique se há mensagens de erro na tela e anote-as.',
-    'Tente acessar de outro dispositivo ou rede para isolar o problema.'
-  ];
-  if (tipoSolicitacao === 'Acesso a sistemas') {
-    orientacaoColaborador.push('Verifique se o nome de usuário e senha estão corretos.');
-    orientacaoColaborador.push('Tente limpar o cache do navegador ou usar modo anônimo.');
-  }
-  if (tipoSolicitacao === 'Rede e Internet') {
+    informacoesAdicionais.push('Está usando cabo de rede ou Wi-Fi?');
+    
     orientacaoColaborador.push('Reinicie o roteador/modem se possível.');
-    orientacaoColaborador.push('Verifique se outros dispositivos na mesma rede têm o mesmo problema.');
+    orientacaoColaborador.push('Verifique se o cabo de rede está bem conectado.');
+    orientacaoColaborador.push('Teste acessar sites diferentes para isolar o problema.');
+  }
+  // Impressoras e periféricos
+  else if (tipoSolicitacao === 'Impressoras e periféricos') {
+    if (!equipamentoRecurso) informacoesAdicionais.push('Qual o modelo da impressora/periférico?');
+    informacoesAdicionais.push('Há mensagem de erro no painel da impressora?');
+    informacoesAdicionais.push('O equipamento está conectado via USB, rede ou Wi-Fi?');
+    
+    orientacaoColaborador.push('Verifique se há papel e toner/tinta suficientes.');
+    orientacaoColaborador.push('Reinicie a impressora (desligue da tomada por 30s).');
+    orientacaoColaborador.push('Verifique a fila de impressão no computador.');
+  }
+  // Acesso a sistemas
+  else if (tipoSolicitacao === 'Acesso a sistemas') {
+    informacoesAdicionais.push('Qual sistema específico (ERP, CRM, portal, intranet)?');
+    informacoesAdicionais.push('Apresenta mensagem de erro? Qual o texto exato?');
+    informacoesAdicionais.push('O usuário consegue acessar outros sistemas?');
+    
+    orientacaoColaborador.push('Verifique se o nome de usuário está correto.');
+    orientacaoColaborador.push('Tente limpar o cache do navegador ou usar modo anônimo.');
+    orientacaoColaborador.push('Nunca compartilhe senhas ou códigos de autenticação.');
+    orientacaoColaborador.push('Não altere permissões ou configurações de acesso por conta própria.');
+  }
+  // E-mail
+  else if (tipoSolicitacao === 'E-mail') {
+    informacoesAdicionais.push('O problema é no envio, recebimento ou ambos?');
+    informacoesAdicionais.push('Há mensagem de erro (bounce, undeliverable, etc)?');
+    
+    orientacaoColaborador.push('Verifique a conexão com internet.');
+    orientacaoColaborador.push('Tente acessar o e-mail pelo navegador (webmail).');
+    orientacaoColaborador.push('Não clique em links suspeitos nem forneça credenciais.');
+  }
+  // Telefonia
+  else if (tipoSolicitacao === 'Telefonia') {
+    informacoesAdicionais.push('É ramal fixo, celular corporativo ou softphone?');
+    informacoesAdicionais.push('O problema é em chamadas internas, externas ou ambas?');
+    
+    orientacaoColaborador.push('Verifique se o aparelho está registrado na base/servidor.');
+    orientacaoColaborador.push('Teste com outro ramal ou dispositivo se possível.');
+  }
+  // Outros
+  else {
+    if (!equipamentoRecurso) informacoesAdicionais.push('Qual equipamento ou recurso está envolvido?');
+    informacoesAdicionais.push('Descreva o problema com mais detalhes.');
+    
+    orientacaoColaborador.push('Reinicie o equipamento e verifique as conexões físicas.');
+    orientacaoColaborador.push('Anote mensagens de erro exatas, se houver.');
   }
 
   const justificativaPrioridade = prioridade === 'critica' 
-    ? 'Problema afeta serviços essenciais ou múltiplos colaboradores.'
+    ? 'Problema afeta serviços essenciais ou múltiplos colaboradores no escritório contábil.'
     : prioridade === 'alta'
     ? 'Impede o colaborador de realizar atividades importantes.'
     : prioridade === 'media'
@@ -151,7 +218,7 @@ function analiseFallback(descricao: string): AnaliseSolicitacao {
 
   return {
     tipoSolicitacao,
-    equipamentoRecurso,
+    equipamentoRecurso: equipamentoRecurso || 'Não identificado',
     descricaoProblema: descricao.slice(0, 200),
     informacoesAdicionais,
     orientacaoColaborador,
@@ -199,7 +266,7 @@ function sleep(ms: number): Promise<void> {
 export async function analisarSolicitacaoIA(descricao: string): Promise<AnaliseSolicitacao> {
   const cliente = getGeminiClient();
   if (!cliente) {
-    throw new ErroIA('GEMINI_API_KEY não está configurada.', 500);
+    return analiseFallback(descricao);
   }
 
   try {

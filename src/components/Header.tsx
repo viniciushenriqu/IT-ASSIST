@@ -14,7 +14,7 @@ export default function Header() {
         </span>
         <span className="identificacao-usuario">
           <User size={16} />
-          Ana Souza
+          Usuário
         </span>
       </div>
     </header>

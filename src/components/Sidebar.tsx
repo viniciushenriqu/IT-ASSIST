@@ -1,7 +1,7 @@
-import { BarChart3, ClipboardList, LayoutDashboard, MessageSquarePlus, Settings } from 'lucide-react';
+import { BarChart3, ClipboardList, LayoutDashboard, MessageSquarePlus } from 'lucide-react';
 import type { ComponentType } from 'react';
 
-export type Pagina = 'dashboard' | 'novo-chamado' | 'solicitacoes' | 'relatorios' | 'configuracoes';
+export type Pagina = 'dashboard' | 'novo-chamado' | 'solicitacoes' | 'relatorios';
 
 interface ItemNav {
   id: Pagina;
@@ -14,7 +14,6 @@ const itens: ItemNav[] = [
   { id: 'novo-chamado', rotulo: 'Novo chamado', icone: MessageSquarePlus },
   { id: 'solicitacoes', rotulo: 'Solicitações', icone: ClipboardList },
   { id: 'relatorios', rotulo: 'Relatórios', icone: BarChart3 },
-  { id: 'configuracoes', rotulo: 'Configurações', icone: Settings },
 ];
 
 interface SidebarProps {
