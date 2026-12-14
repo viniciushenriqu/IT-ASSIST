@@ -38,22 +38,22 @@ export default function NovoChamado() {
     if (!analise) return;
     setEnviando(true);
     setErro(null);
-    try {
-      const chamado: ChamadoInput = {
-        descricao: problema.trim(),
-        tipoSolicitacao: analise.tipoSolicitacao,
-        equipamentoRecurso: analise.equipamentoRecurso,
-        descricaoProblema: analise.descricaoProblema,
-        informacoesAdicionais: analise.informacoesAdicionais,
-        orientacaoColaborador: analise.orientacaoColaborador,
-        prioridade: analise.prioridade,
-        justificativaPrioridade: analise.justificativaPrioridade,
-        encaminhamento: analise.encaminhamento,
-        dadosFaltantes: analise.dadosFaltantes,
-        analiseOrigem: analise.analiseOrigem || 'gemini'
-      };
-      const resultado = await criarChamado(chamado);
-      setEstado('enviado');
+      try {
+        const chamado: ChamadoInput = {
+          descricao: problema.trim(),
+          tipoSolicitacao: analise.tipoSolicitacao,
+          equipamentoRecurso: analise.equipamentoRecurso,
+          descricaoProblema: analise.descricaoProblema,
+          informacoesAdicionais: analise.informacoesAdicionais,
+          orientacaoColaborador: analise.orientacaoColaborador,
+          prioridade: analise.prioridade,
+          justificativaPrioridade: analise.justificativaPrioridade,
+          encaminhamento: analise.encaminhamento,
+          dadosFaltantes: analise.dadosFaltantes,
+          analiseOrigem: analise.analiseOrigem || 'gemini'
+        };
+        await criarChamado(chamado);
+        setEstado('enviado');
       setProblema('');
       setAnalise(null);
       setTimeout(() => setEstado('idle'), 3000);

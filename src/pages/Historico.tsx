@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Eye } from 'lucide-react';
-import { chamados } from '../services/dadosDemonstrativos';
+import { listarChamados } from '../services/api';
 import { BadgePrioridade, BadgeStatus } from '../components/Badges';
 import Modal from '../components/Modal';
 import type { Chamado, Prioridade, StatusChamado } from '../types';
@@ -13,15 +13,53 @@ export default function Historico() {
   const [filtroPrioridade, setFiltroPrioridade] = useState<FiltroPrioridade>('Todas');
   const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>('Todas');
   const [chamadoSelecionado, setChamadoSelecionado] = useState<Chamado | null>(null);
+  const [chamados, setChamados] = useState<Chamado[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function carregar() {
+      try {
+        setCarregando(true);
+        const dados = await listarChamados();
+        setChamados(dados);
+      } catch (ex) {
+        setErro(ex instanceof Error ? ex.message : 'Erro ao carregar solicitações.');
+      } finally {
+        setCarregando(false);
+      }
+    }
+    carregar();
+  }, []);
 
   const categorias = ['Todas', ...Array.from(new Set(chamados.map((c) => c.categoria)))];
 
   const linhas = chamados.filter((c) => {
     if (filtroCategoria !== 'Todas' && c.categoria !== filtroCategoria) return false;
-    if (filtroPrioridade !== 'Todas' && c.prioridade !== filtroPrioridade) return false;
+    if (filtroPrioridade !== 'Todas' && c.prioridadeDisplay !== filtroPrioridade) return false;
     if (filtroStatus !== 'Todas' && c.status !== filtroStatus) return false;
     return true;
   });
+
+  if (carregando) {
+    return (
+      <div className="pagina">
+        <h2 className="pagina-titulo">Solicitações</h2>
+        <div className="carregando">Carregando...</div>
+      </div>
+    );
+  }
+
+  if (erro) {
+    return (
+      <div className="pagina">
+        <h2 className="pagina-titulo">Solicitações</h2>
+        <div className="area-resultado mensagem-erro">
+          <span>{erro}</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="pagina">
@@ -82,7 +120,7 @@ export default function Historico() {
                 <td>{c.categoria}</td>
                 <td>{c.equipamento}</td>
                 <td>
-                  <BadgePrioridade prioridade={c.prioridade} />
+                  <BadgePrioridade prioridade={c.prioridadeDisplay} />
                 </td>
                 <td>{c.data}</td>
                 <td>
@@ -99,6 +137,9 @@ export default function Historico() {
           </tbody>
         </table>
       </div>
+      {linhas.length === 0 && !carregando && (
+        <p className="area-vazia">Nenhuma solicitação encontrada.</p>
+      )}
       <Modal
         aberto={chamadoSelecionado !== null}
         titulo={chamadoSelecionado ? `Detalhes de ${chamadoSelecionado.id}` : ''}
@@ -116,13 +157,16 @@ export default function Historico() {
               <strong>Equipamento:</strong> {chamadoSelecionado.equipamento}
             </p>
             <p>
-              <strong>Prioridade:</strong> <BadgePrioridade prioridade={chamadoSelecionado.prioridade} />
+              <strong>Prioridade:</strong> <BadgePrioridade prioridade={chamadoSelecionado.prioridadeDisplay} />
             </p>
             <p>
               <strong>Data:</strong> {chamadoSelecionado.data}
             </p>
             <p>
               <strong>Status:</strong> <BadgeStatus status={chamadoSelecionado.status} />
+            </p>
+            <p>
+              <strong>Origem da análise:</strong> {chamadoSelecionado.analiseOrigem === 'gemini' ? 'Gemini' : 'Fallback (regras locais)'}
             </p>
           </div>
         ) : null}
